@@ -34,7 +34,7 @@
 </head>
 <body>
 <h1>Prix des holos</h1>
-<p>Offre la moins chère sur CardTrader, par état. Choisis une carte.</p>
+<p>Offre la moins chère par état. Choisis une carte. <a href="saisie.html">Ajouter un prix Cardmarket</a></p>
 <div class="barre">
   <select id="langue" aria-label="Langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="jp">Japonais</option></select>
   <select id="extension" aria-label="Extension"></select>
@@ -49,8 +49,14 @@
     <div class="detail">
       <h2 id="titre"></h2>
       <small id="sous"></small>
+      <div id="cm"><h3>Cardmarket (français, Good minimum)</h3>
       <table>
-        <thead><tr><th scope="col">État</th><th scope="col">Illimitée</th><th scope="col">1re édition</th></tr></thead>
+        <thead><tr><th scope="col">État</th><th scope="col">Ed2</th><th scope="col">Ed1</th></tr></thead>
+        <tbody id="lignes-cm"></tbody>
+      </table></div>
+      <h3>CardTrader</h3>
+      <table>
+        <thead><tr><th scope="col">État</th><th scope="col">Ed2</th><th scope="col">Ed1</th></tr></thead>
         <tbody id="lignes"></tbody>
       </table>
     </div>
@@ -65,9 +71,20 @@ const ETATS = ['Mint', 'Near Mint', 'Slightly Played', 'Moderately Played', 'Pla
 const $ = (id) => document.getElementById(id);
 const el = (nom, texte) => { const e = document.createElement(nom); if (texte != null) e.textContent = texte; return e; };
 const euros = (n) => Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-let cartes = [], images = {};
+let cartes = [], catalogue = [], cardmarket = [];
 
-const visuel = (img, id) => { if (images[id]) img.src = 'https://www.cardtrader.com' + images[id]; else img.removeAttribute('src'); };
+const visuel = (img, chemin) => { if (chemin) img.src = 'https://www.cardtrader.com' + chemin; else img.removeAttribute('src'); };
+const lignesEtats = (etats, prix) => etats.map((etat) => {
+  const tr = el('tr');
+  const th = el('th', etat); th.scope = 'row'; tr.append(th);
+  for (const ed1 of [false, true]) {
+    const p = prix.find((x) => x.etat === etat && x.ed1 === ed1);
+    const td = el('td', p ? euros(p.prix) : '—');
+    if (p) td.append(el('small', `${p.offres} offre${p.offres > 1 ? 's' : ''}${p.maj ? ', le ' + new Date(p.maj).toLocaleDateString('fr-FR') : ''}`));
+    tr.append(td);
+  }
+  return tr;
+});
 
 async function charger(langue) {
   const rows = [];
@@ -82,32 +99,29 @@ async function charger(langue) {
 
 function ouvrir(c) {
   $('titre').textContent = c.carte;
-  $('sous').textContent = `${c.extension} · n° ${c.numero ?? '?'} · relevé du ${new Date(c.jour).toLocaleDateString('fr-FR')}`;
+  $('sous').textContent = `${c.extension} · n° ${c.numero ?? '?'}`;
   $('visuel').alt = c.carte;
-  visuel($('visuel'), c.id);
-  $('lignes').replaceChildren(...ETATS.map((etat) => {
-    const tr = el('tr');
-    const th = el('th', etat); th.scope = 'row'; tr.append(th);
-    for (const ed1 of [false, true]) {
-      const p = c.prix.find((x) => x.etat === etat && x.ed1 === ed1);
-      const td = el('td', p ? euros(p.prix) : '—');
-      if (p) td.append(el('small', `${p.offres} offre${p.offres > 1 ? 's' : ''}`));
-      tr.append(td);
-    }
-    return tr;
-  }));
+  visuel($('visuel'), c.img);
+  $('cm').hidden = $('langue').value !== 'fr';
+  $('lignes-cm').replaceChildren(...lignesEtats(['MT', 'NM', 'EX', 'GD'], c.cmPrix));
+  $('lignes').replaceChildren(...lignesEtats(ETATS, c.prix));
   $('fiche').showModal();
 }
+
+const mini = (c) => {
+  const tous = [...c.cmPrix, ...c.prix].map((p) => p.prix);
+  return tous.length ? 'dès ' + euros(Math.min(...tous)) : 'pas encore de prix';
+};
 
 function afficher() {
   const mot = $('filtre').value.trim().toLowerCase(), ext = $('extension').value;
   const vues = cartes.filter((c) => (!ext || c.extension === ext) && c.carte.toLowerCase().includes(mot));
-  $('etat').textContent = vues.length ? `${vues.length} cartes` : 'Aucune carte avec une offre pour ce choix.';
+  $('etat').textContent = vues.length ? `${vues.length} cartes` : 'Aucune carte pour ce choix.';
   $('grille').replaceChildren(...vues.map((c) => {
     const li = el('li'), b = el('button'), img = el('img');
-    img.alt = ''; img.loading = 'lazy'; visuel(img, c.id);
+    img.alt = ''; img.loading = 'lazy'; visuel(img, c.img);
     b.type = 'button';
-    b.append(img, el('strong', c.carte), el('small', `${c.extension} · ${c.numero ?? ''}`), el('span', 'dès ' + euros(Math.min(...c.prix.map((p) => p.prix)))));
+    b.append(img, el('strong', c.carte), el('small', `${c.extension} · ${c.numero ?? ''}`), el('span', mini(c)));
     b.addEventListener('click', () => ouvrir(c));
     li.append(b);
     return li;
@@ -120,12 +134,9 @@ async function langueChoisie() {
   try {
     const rows = await charger(langue);
     if (langue !== $('langue').value) return; // une autre langue a été choisie entre-temps
-    const parCarte = new Map();
-    for (const r of rows) {
-      if (!parCarte.has(r.blueprint_id)) parCarte.set(r.blueprint_id, { id: r.blueprint_id, carte: r.carte, numero: r.numero, extension: r.extension, jour: r.jour, prix: [] });
-      parCarte.get(r.blueprint_id).prix.push(r);
-    }
-    cartes = [...parCarte.values()];
+    cartes = catalogue.filter((c) => c.jp === (langue === 'jp')).map((c) => ({ ...c,
+      prix: rows.filter((r) => r.blueprint_id === c.id),
+      cmPrix: langue === 'fr' ? cardmarket.filter((p) => c.cm.includes(p.produit)) : [] }));
     const avant = $('extension').value;
     $('extension').replaceChildren(new Option('Toutes les extensions', ''), ...[...new Set(cartes.map((c) => c.extension))].map((e) => new Option(e)));
     $('extension').value = [...$('extension').options].some((o) => o.value === avant) ? avant : '';
@@ -136,8 +147,12 @@ async function langueChoisie() {
 $('langue').addEventListener('change', langueChoisie);
 $('extension').addEventListener('change', afficher);
 $('filtre').addEventListener('input', afficher);
-// Sans les images la page reste utilisable.
-fetch('images.json').then((r) => r.json()).then((j) => { images = j; }).catch(() => {}).then(langueChoisie);
+const json = (url, init) => fetch(url, init).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+Promise.all([
+  json('cartes.json'),
+  json(`${URL_BASE}/rest/v1/cm_prix?select=*`, { headers: { apikey: CLE } }), // shortcut: 1000 lignes max, paginer au-delà
+]).then(([c, p]) => { catalogue = c; cardmarket = p; langueChoisie(); })
+  .catch(() => { $('etat').textContent = 'Données indisponibles.'; });
 </script>
 </body>
 </html>
