@@ -1,4 +1,4 @@
--- À coller une fois dans Supabase > SQL Editor.
+-- Appliqué au projet Supabase whatstock (table à part).
 create table if not exists public.cardmarket_prix (
   id text primary key,            -- identifiant de la carte côté cardmarket.pro
   nom text not null,

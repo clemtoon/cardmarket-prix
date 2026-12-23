@@ -20,8 +20,8 @@
 <!-- Tag exigé par cardmarket.pro : à remplacer par celui de ton compte s'il diffère -->
 <footer><p><a href="https://cardmarket.pro">Card data by cardmarket.pro</a></p></footer>
 <script>
-const URL_BASE = 'https://A-REMPLACER.supabase.co'; // Project URL du projet Supabase dédié
-const CLE = 'A-REMPLACER'; // clé publishable (publique)
+const URL_BASE = 'https://kgxxqzmpqseaukqybikt.supabase.co'; // projet whatstock, table cardmarket_prix
+const CLE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU'; // clé publique
 const etat = document.getElementById('etat');
 // shortcut: PostgREST renvoie 1000 lignes max, paginer quand la table dépassera ça
 fetch(URL_BASE + '/rest/v1/cardmarket_prix?select=*&order=nom', { headers: { apikey: CLE } })
