@@ -28,6 +28,7 @@
   table { width: 100%; border-collapse: collapse; margin-top: .8rem; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: .45rem .3rem; border-bottom: 1px solid var(--bord); }
   td small { display: block; }
+  tbody td { vertical-align: top; }
   .ouvrir a { display: inline-block; border: 1px solid var(--accent); border-radius: .6rem; padding: .4rem .8rem; margin-right: .4rem; }
   footer { margin-top: 2rem; font-size: .85rem; }
   a { color: var(--accent); }
@@ -86,6 +87,18 @@ function lienCardmarket(c, ed1) {
   return url.href;
 }
 
+const lignesCardmarket = (prix) => ['MT', 'NM', 'EX', 'GD'].map((etat) => {
+  const tr = el('tr');
+  const th = el('th', etat); th.scope = 'row'; tr.append(th);
+  for (const ed1 of [false, true]) {
+    const liste = prix.filter((x) => x.etat === etat && x.ed1 === ed1).sort((a, b) => a.prix - b.prix);
+    const td = el('td');
+    td.append(...(liste.length ? liste.map((x) => el('div', euros(x.prix))) : ['—']));
+    if (liste.length) td.append(el('small', `${liste.length} offre${liste.length > 1 ? 's' : ''}, le ${new Date(liste[0].maj).toLocaleDateString('fr-FR')}`));
+    tr.append(td);
+  }
+  return tr;
+});
 const visuel = (img, chemin) => { if (chemin) img.src = 'https://www.cardtrader.com' + chemin; else img.removeAttribute('src'); };
 const lignesEtats = (etats, prix) => etats.map((etat) => {
   const tr = el('tr');
@@ -93,22 +106,23 @@ const lignesEtats = (etats, prix) => etats.map((etat) => {
   for (const ed1 of [false, true]) {
     const p = prix.find((x) => x.etat === etat && x.ed1 === ed1);
     const td = el('td', p ? euros(p.prix) : '—');
-    if (p) td.append(el('small', `${p.offres} offre${p.offres > 1 ? 's' : ''}${p.maj ? ', le ' + new Date(p.maj).toLocaleDateString('fr-FR') : ''}`));
+    if (p) td.append(el('small', `${p.offres} offre${p.offres > 1 ? 's' : ''}`));
     tr.append(td);
   }
   return tr;
 });
 
-async function charger(langue) {
+async function tout(requete) {
   const rows = [];
   for (let debut = 0; ; debut += 1000) { // PostgREST renvoie 1000 lignes max
-    const r = await fetch(`${URL_BASE}/rest/v1/cardtrader_prix_actuel?select=*&langue=eq.${langue}&order=extension,numero,blueprint_id,ed1,etat&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
+    const r = await fetch(`${URL_BASE}/rest/v1/${requete}&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
     if (!r.ok) throw new Error(r.status);
     const page = await r.json();
     rows.push(...page);
     if (page.length < 1000) return rows;
   }
 }
+const charger = (langue) => tout(`cardtrader_prix_actuel?select=*&langue=eq.${langue}&order=extension,numero,blueprint_id,ed1,etat`);
 
 function ouvrir(c) {
   $('titre').textContent = c.carte;
@@ -118,7 +132,7 @@ function ouvrir(c) {
   $('cm').hidden = $('langue').value !== 'fr';
   $('cm-ed2').href = lienCardmarket(c, false);
   $('cm-ed1').href = lienCardmarket(c, true);
-  $('lignes-cm').replaceChildren(...lignesEtats(['MT', 'NM', 'EX', 'GD'], c.cmPrix));
+  $('lignes-cm').replaceChildren(...lignesCardmarket(c.cmPrix));
   $('lignes').replaceChildren(...lignesEtats(ETATS, c.prix));
   $('fiche').showModal();
 }
@@ -165,7 +179,7 @@ $('filtre').addEventListener('input', afficher);
 const json = (url, init) => fetch(url, init).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
 Promise.all([
   json('cartes.json'),
-  json(`${URL_BASE}/rest/v1/cm_prix?select=*`, { headers: { apikey: CLE } }), // shortcut: 1000 lignes max, paginer au-delà
+  tout('cm_prix?select=*&order=produit,ed1,rang'),
   json('cm-urls.json'),
 ]).then(([c, p, u]) => { catalogue = c; cardmarket = p; chemins = u; langueChoisie(); })
   .catch(() => { $('etat').textContent = 'Données indisponibles.'; });

@@ -32,12 +32,6 @@
     offres.push([etat, Number(texte.slice(0, dec ? -3 : undefined).replace(/[.,]/g, '') + '.' + (dec ? dec[1] : '0'))]);
   }
   if (!offres.length) return stop('aucune offre affichée.');
-  const min = {};
-  for (const [etat, prix] of offres) {
-    min[etat] ??= { prix, offres: 0 };
-    min[etat].prix = Math.min(min[etat].prix, prix);
-    min[etat].offres++;
-  }
-  const data = { id: Number(id), ed1, nom: document.querySelector('h1')?.textContent.trim().slice(0, 100), min };
+  const data = { id: Number(id), ed1, nom: document.querySelector('h1')?.textContent.trim().slice(0, 100), offres };
   window.open(SITE + '#' + encodeURIComponent(JSON.stringify(data)), '_blank');
 })();
