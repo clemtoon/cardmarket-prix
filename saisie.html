@@ -19,6 +19,7 @@
 </section>
 <section id="envoi" hidden>
   <h2 id="titre"></h2>
+  <p id="reconnue"></p>
   <table><thead><tr><th>État</th><th>Prix mini</th><th>Offres</th></tr></thead><tbody id="lignes"></tbody></table>
   <form id="form">
     <p><label>Mot de passe de saisie <input id="cle" type="password" required autocomplete="current-password"></label></p>
@@ -45,6 +46,13 @@ if (location.hash.length > 1) {
       for (const t of [etat, v.prix + ' €', v.offres]) tr.insertCell().textContent = t;
     }
     $('cle').value = localStorage.getItem('cm-cle') ?? '';
+    fetch('cartes.json').then((r) => r.json()).then((cartes) => {
+      const c = cartes.find((x) => !x.jp && x.cm.includes(d.id));
+      $('reconnue').textContent = c ? `Carte reconnue : ${c.carte}, ${c.extension} n° ${c.numero}`
+        : 'Attention : ce produit n’est rattaché à aucune carte, son prix n’apparaîtra pas sur la page.';
+      // Enregistrement direct seulement si la page a été ouverte depuis Cardmarket, sur une carte reconnue.
+      if (c && $('cle').value && /^https:\/\/([^/]+\.)?cardmarket\.com\//.test(document.referrer)) $('form').requestSubmit();
+    });
     $('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('etat').textContent = 'Envoi…';

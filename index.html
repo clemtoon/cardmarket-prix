@@ -28,6 +28,7 @@
   table { width: 100%; border-collapse: collapse; margin-top: .8rem; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: .45rem .3rem; border-bottom: 1px solid var(--bord); }
   td small { display: block; }
+  .ouvrir a { display: inline-block; border: 1px solid var(--accent); border-radius: .6rem; padding: .4rem .8rem; margin-right: .4rem; }
   footer { margin-top: 2rem; font-size: .85rem; }
   a { color: var(--accent); }
 </style>
@@ -50,6 +51,7 @@
       <h2 id="titre"></h2>
       <small id="sous"></small>
       <div id="cm"><h3>Cardmarket (français, Good minimum)</h3>
+      <p class="ouvrir"><a id="cm-ed2" target="_blank">Ouvrir Ed2</a> <a id="cm-ed1" target="_blank">Ouvrir Ed1</a></p>
       <table>
         <thead><tr><th scope="col">État</th><th scope="col">Ed2</th><th scope="col">Ed1</th></tr></thead>
         <tbody id="lignes-cm"></tbody>
@@ -71,7 +73,18 @@ const ETATS = ['Mint', 'Near Mint', 'Slightly Played', 'Moderately Played', 'Pla
 const $ = (id) => document.getElementById(id);
 const el = (nom, texte) => { const e = document.createElement(nom); if (texte != null) e.textContent = texte; return e; };
 const euros = (n) => Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-let cartes = [], catalogue = [], cardmarket = [];
+let cartes = [], catalogue = [], cardmarket = [], chemins = {};
+// cm-urls.json vient de prix_wizard (clés TCGdex). Expedition et Aquapolis n'y sont pas : recherche Cardmarket.
+const SETS = { 'Set de Base': 'base1', Jungle: 'base2', Fossile: 'base3', 'Team Rocket': 'base5', 'Neo Genesis': 'neo1', 'Neo Discovery': 'neo2', 'Neo Revelation': 'neo3', 'Neo Destiny': 'neo4' };
+function lienCardmarket(c, ed1) {
+  const chemin = chemins[`${SETS[c.extension]}-${parseInt(c.numero, 10)}`];
+  const url = new URL('https://www.cardmarket.com/fr/Pokemon/Products/' + (chemin ? 'Singles/' + chemin : 'Search'));
+  if (!chemin) url.searchParams.set('searchString', c.carte);
+  url.searchParams.set('language', '2');
+  url.searchParams.set('minCondition', '4');
+  url.searchParams.set('isFirstEd', ed1 ? 'Y' : 'N');
+  return url.href;
+}
 
 const visuel = (img, chemin) => { if (chemin) img.src = 'https://www.cardtrader.com' + chemin; else img.removeAttribute('src'); };
 const lignesEtats = (etats, prix) => etats.map((etat) => {
@@ -103,6 +116,8 @@ function ouvrir(c) {
   $('visuel').alt = c.carte;
   visuel($('visuel'), c.img);
   $('cm').hidden = $('langue').value !== 'fr';
+  $('cm-ed2').href = lienCardmarket(c, false);
+  $('cm-ed1').href = lienCardmarket(c, true);
   $('lignes-cm').replaceChildren(...lignesEtats(['MT', 'NM', 'EX', 'GD'], c.cmPrix));
   $('lignes').replaceChildren(...lignesEtats(ETATS, c.prix));
   $('fiche').showModal();
@@ -151,7 +166,8 @@ const json = (url, init) => fetch(url, init).then((r) => { if (!r.ok) throw new 
 Promise.all([
   json('cartes.json'),
   json(`${URL_BASE}/rest/v1/cm_prix?select=*`, { headers: { apikey: CLE } }), // shortcut: 1000 lignes max, paginer au-delà
-]).then(([c, p]) => { catalogue = c; cardmarket = p; langueChoisie(); })
+  json('cm-urls.json'),
+]).then(([c, p, u]) => { catalogue = c; cardmarket = p; chemins = u; langueChoisie(); })
   .catch(() => { $('etat').textContent = 'Données indisponibles.'; });
 </script>
 </body>
