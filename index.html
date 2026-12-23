@@ -30,6 +30,7 @@
   td small { display: block; }
   tbody td { vertical-align: top; }
   .liste { max-height: 9rem; overflow-y: auto; }
+  .favori { display: inline-block; border: 2px dashed var(--accent); border-radius: .6rem; padding: .4rem .8rem; cursor: grab; }
   .ouvrir a { display: inline-block; border: 1px solid var(--accent); border-radius: .6rem; padding: .4rem .8rem; margin-right: .4rem; }
   footer { margin-top: 2rem; font-size: .85rem; }
   a { color: var(--accent); }
@@ -40,7 +41,7 @@
 <p>Choisis une carte pour voir toutes les offres par état.</p>
 <p id="saisie" role="status"></p>
 <details><summary>Installer le bouton Cardmarket</summary>
-  <p><button type="button" id="copier">Copier le code</button> puis crée un favori « Prix CM » avec ce code comme adresse. Elle doit commencer par <code>javascript:</code>.</p>
+  <p>Glisse ce bouton dans ta barre de favoris (supprime l’ancien « Prix CM ») : <a id="favori" class="favori">Prix CM</a></p>
 </details>
 <div class="barre">
   <select id="langue" aria-label="Langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="jp">Japonais</option></select>
@@ -174,10 +175,10 @@ async function langueChoisie() {
 $('langue').addEventListener('change', langueChoisie);
 $('extension').addEventListener('change', afficher);
 $('filtre').addEventListener('input', afficher);
-fetch('cm-bouton.js', { cache: 'no-store' }).then((r) => r.text()).then((js) => {
-  $('copier').addEventListener('click', () => navigator.clipboard.writeText('javascript:' + encodeURIComponent(js)).then(
-    () => { $('saisie').textContent = 'Code copié.'; }, () => { $('saisie').textContent = 'Copie refusée par le navigateur.'; }));
-});
+// Pas de href tant que le code n'est pas chargé : un favori glissé trop tôt ne contiendrait que l'adresse de la page.
+fetch('cm-bouton.js', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then((js) => { $('favori').href = 'javascript:' + encodeURIComponent(js); });
+$('favori').addEventListener('click', (e) => { e.preventDefault(); $('saisie').textContent = 'Ne clique pas ici : glisse le bouton dans ta barre de favoris.'; });
 
 async function enregistrer() {
   const brut = location.hash.slice(1);
