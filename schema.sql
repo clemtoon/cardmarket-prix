@@ -10,6 +10,7 @@ create table public.cardtrader_prix (
   extension text not null,
   prix numeric not null,           -- EUR, offre la moins chère dans cette langue
   offres int not null,
+  liste numeric[],                 -- tous les prix des offres
   primary key (jour, blueprint_id, langue, etat, ed1)
 );
 alter table public.cardtrader_prix enable row level security;

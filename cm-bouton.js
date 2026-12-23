@@ -1,6 +1,6 @@
-// Favori : lit la fiche Cardmarket affichée (FR, Good minimum, Ed1 ou Ed2) et l'ouvre dans saisie.html pour confirmation.
+// Favori : lit la fiche Cardmarket affichée (FR, Good minimum, Ed1 ou Ed2) et l'envoie à la page des prix, qui enregistre.
 (() => {
-  const SITE = 'https://clemtoon.github.io/cardmarket-prix/saisie.html';
+  const SITE = 'https://clemtoon.github.io/cardmarket-prix/';
   const stop = (m) => alert('Rien envoyé : ' + m);
   if (!/(^|\.)cardmarket\.com$/.test(location.hostname) || !location.pathname.includes('/Pokemon/')) return stop('ouvre une fiche carte Pokémon sur Cardmarket.');
   const url = new URL(location.href), q = url.searchParams;
@@ -33,5 +33,5 @@
   }
   if (!offres.length) return stop('aucune offre affichée.');
   const data = { id: Number(id), ed1, nom: document.querySelector('h1')?.textContent.trim().slice(0, 100), offres };
-  window.open(SITE + '#' + encodeURIComponent(JSON.stringify(data)), '_blank');
+  window.open(SITE + '?t=' + Date.now() + '#' + encodeURIComponent(JSON.stringify(data)), '_blank');
 })();

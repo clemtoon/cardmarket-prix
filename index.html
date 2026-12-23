@@ -29,6 +29,7 @@
   th, td { text-align: left; padding: .45rem .3rem; border-bottom: 1px solid var(--bord); }
   td small { display: block; }
   tbody td { vertical-align: top; }
+  .liste { max-height: 9rem; overflow-y: auto; }
   .ouvrir a { display: inline-block; border: 1px solid var(--accent); border-radius: .6rem; padding: .4rem .8rem; margin-right: .4rem; }
   footer { margin-top: 2rem; font-size: .85rem; }
   a { color: var(--accent); }
@@ -36,7 +37,11 @@
 </head>
 <body>
 <h1>Prix des holos</h1>
-<p>Offre la moins chère par état. Choisis une carte. <a href="saisie.html">Ajouter un prix Cardmarket</a></p>
+<p>Choisis une carte pour voir toutes les offres par état.</p>
+<p id="saisie" role="status"></p>
+<details><summary>Installer le bouton Cardmarket</summary>
+  <p><button type="button" id="copier">Copier le code</button> puis crée un favori « Prix CM » avec ce code comme adresse. Elle doit commencer par <code>javascript:</code>.</p>
+</details>
 <div class="barre">
   <select id="langue" aria-label="Langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="jp">Japonais</option></select>
   <select id="extension" aria-label="Extension"></select>
@@ -87,31 +92,24 @@ function lienCardmarket(c, ed1) {
   return url.href;
 }
 
-const lignesCardmarket = (prix) => ['MT', 'NM', 'EX', 'GD'].map((etat) => {
+// Une cellule par état et édition, avec le prix de chaque offre.
+const lignesOffres = (etats, offres) => etats.map((etat) => {
   const tr = el('tr');
   const th = el('th', etat); th.scope = 'row'; tr.append(th);
   for (const ed1 of [false, true]) {
-    const liste = prix.filter((x) => x.etat === etat && x.ed1 === ed1).sort((a, b) => a.prix - b.prix);
+    const liste = offres.filter((x) => x.etat === etat && x.ed1 === ed1).map((x) => Number(x.prix)).sort((a, b) => a - b);
     const td = el('td');
-    td.append(...(liste.length ? liste.map((x) => el('div', euros(x.prix))) : ['—']));
-    if (liste.length) td.append(el('small', `${liste.length} offre${liste.length > 1 ? 's' : ''}, le ${new Date(liste[0].maj).toLocaleDateString('fr-FR')}`));
+    if (!liste.length) td.textContent = '—';
+    else {
+      const d = el('div'); d.className = 'liste'; d.tabIndex = 0;
+      d.append(...liste.map((n) => el('div', euros(n))));
+      td.append(d, el('small', `${liste.length} offre${liste.length > 1 ? 's' : ''}`));
+    }
     tr.append(td);
   }
   return tr;
 });
 const visuel = (img, chemin) => { if (chemin) img.src = 'https://www.cardtrader.com' + chemin; else img.removeAttribute('src'); };
-const lignesEtats = (etats, prix) => etats.map((etat) => {
-  const tr = el('tr');
-  const th = el('th', etat); th.scope = 'row'; tr.append(th);
-  for (const ed1 of [false, true]) {
-    const p = prix.find((x) => x.etat === etat && x.ed1 === ed1);
-    const td = el('td', p ? euros(p.prix) : '—');
-    if (p) td.append(el('small', `${p.offres} offre${p.offres > 1 ? 's' : ''}`));
-    tr.append(td);
-  }
-  return tr;
-});
-
 async function tout(requete) {
   const rows = [];
   for (let debut = 0; ; debut += 1000) { // PostgREST renvoie 1000 lignes max
@@ -132,8 +130,8 @@ function ouvrir(c) {
   $('cm').hidden = $('langue').value !== 'fr';
   $('cm-ed2').href = lienCardmarket(c, false);
   $('cm-ed1').href = lienCardmarket(c, true);
-  $('lignes-cm').replaceChildren(...lignesCardmarket(c.cmPrix));
-  $('lignes').replaceChildren(...lignesEtats(ETATS, c.prix));
+  $('lignes-cm').replaceChildren(...lignesOffres(['MT', 'NM', 'EX', 'GD'], c.cmPrix));
+  $('lignes').replaceChildren(...lignesOffres(ETATS, c.prix.flatMap((r) => (r.liste ?? [r.prix]).map((prix) => ({ etat: r.etat, ed1: r.ed1, prix })))));
   $('fiche').showModal();
 }
 
@@ -176,12 +174,39 @@ async function langueChoisie() {
 $('langue').addEventListener('change', langueChoisie);
 $('extension').addEventListener('change', afficher);
 $('filtre').addEventListener('input', afficher);
+fetch('cm-bouton.js', { cache: 'no-store' }).then((r) => r.text()).then((js) => {
+  $('copier').addEventListener('click', () => navigator.clipboard.writeText('javascript:' + encodeURIComponent(js)).then(
+    () => { $('saisie').textContent = 'Code copié.'; }, () => { $('saisie').textContent = 'Copie refusée par le navigateur.'; }));
+});
+
+async function enregistrer() {
+  const brut = location.hash.slice(1);
+  if (!brut) return null;
+  history.replaceState(null, '', location.pathname); // un rechargement ne renvoie pas la saisie
+  try {
+    const d = JSON.parse(decodeURIComponent(brut));
+    const r = await fetch(`${URL_BASE}/rest/v1/rpc/cm_ajouter`, { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ produit: d.id, premiere: d.ed1, offres: d.offres }) });
+    if (!r.ok) throw new Error((await r.json()).message);
+    $('saisie').textContent = `Enregistré : ${d.nom}, ${d.ed1 ? 'Ed1' : 'Ed2'}, ${d.offres.length} offres.`;
+    return d.id;
+  } catch (e) { $('saisie').textContent = 'Non enregistré : ' + e.message; return null; }
+}
+
 const json = (url, init) => fetch(url, init).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
-Promise.all([
+enregistrer().then((id) => Promise.all([
+  Promise.resolve(id),
   json('cartes.json'),
   tout('cm_prix?select=*&order=produit,ed1,rang'),
   json('cm-urls.json'),
-]).then(([c, p, u]) => { catalogue = c; cardmarket = p; chemins = u; langueChoisie(); })
+]))
+  .then(async ([id, c, p, u]) => {
+    catalogue = c; cardmarket = p; chemins = u;
+    await langueChoisie();
+    if (!id) return;
+    const carte = cartes.find((x) => x.cm.includes(id));
+    if (carte) ouvrir(carte); else $('saisie').textContent += ' Attention : aucune carte de la page ne correspond à ce produit.';
+  })
   .catch(() => { $('etat').textContent = 'Données indisponibles.'; });
 </script>
 </body>

@@ -1,4 +1,4 @@
-// Offres CardTrader d'une extension -> une ligne par carte holo, langue, état et édition (prix le plus bas).
+// Offres CardTrader d'une extension -> une ligne par carte holo, langue, état et édition (tous les prix dans liste, prix = le plus bas).
 export const HOLOS = new Set(['Holo Rare', 'Shiny Holo Rare', 'Secret Rare']);
 
 export function resume(cartes, offres, extension, langue, jour) {
@@ -12,9 +12,9 @@ export function resume(cartes, offres, extension, langue, jour) {
       const cle = `${c.id}|${p.condition}|${!!p.first_edition}`;
       const prix = o.price.cents / 100;
       const l = lignes.get(cle);
-      if (l) { l.offres++; l.prix = Math.min(l.prix, prix); }
+      if (l) { l.offres++; l.prix = Math.min(l.prix, prix); l.liste.push(prix); }
       else lignes.set(cle, { jour, blueprint_id: c.id, langue, etat: p.condition, ed1: !!p.first_edition,
-        carte: c.name, numero: c.fixed_properties.collector_number ?? null, extension, prix, offres: 1 });
+        carte: c.name, numero: c.fixed_properties.collector_number ?? null, extension, prix, offres: 1, liste: [prix] });
     }
   }
   return [...lignes.values()];
