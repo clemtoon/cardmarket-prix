@@ -12,8 +12,9 @@
 </head>
 <body>
 <h1>Prix des cartes</h1>
-<p>Holos en français : offre la moins chère sur CardTrader, par état.</p>
-<p><label>Filtrer <input id="filtre" type="search" placeholder="Gengar, Fossile, Near Mint…"></label></p>
+<p>Holos : offre la moins chère sur CardTrader, par état.</p>
+<p><label>Langue <select id="langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="jp">Japonais</option></select></label>
+<label>Filtrer <input id="filtre" type="search" placeholder="Gengar, Fossile, Near Mint…"></label></p>
 <p id="etat" role="status">Chargement…</p>
 <table>
   <thead><tr><th scope="col">Carte</th><th scope="col">Extension</th><th scope="col">État</th><th scope="col">Édition</th><th scope="col">Prix</th><th scope="col">Offres</th></tr></thead>
@@ -26,28 +27,39 @@ const URL_BASE = 'https://kgxxqzmpqseaukqybikt.supabase.co'; // projet whatstock
 const CLE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU'; // clé publique
 const etat = document.getElementById('etat');
 const tbody = document.getElementById('lignes');
-async function charger() {
+async function charger(langue) {
   const rows = [];
   for (let debut = 0; ; debut += 1000) { // PostgREST renvoie 1000 lignes max
-    const r = await fetch(`${URL_BASE}/rest/v1/cardtrader_prix_actuel?select=*&order=extension,numero,blueprint_id,ed1,prix.desc&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
+    const r = await fetch(`${URL_BASE}/rest/v1/cardtrader_prix_actuel?select=*&langue=eq.${langue}&order=extension,numero,blueprint_id,ed1,prix.desc&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
     if (!r.ok) throw new Error(r.status);
     const page = await r.json();
     rows.push(...page);
     if (page.length < 1000) return rows;
   }
 }
-charger().then(rows => {
-  etat.textContent = rows.length ? `${rows.length} prix, relevés le ${new Date(rows[0].jour).toLocaleDateString('fr-FR')}` : 'Aucune donnée pour le moment.';
-  for (const c of rows) {
-    const tr = tbody.insertRow();
-    for (const v of [`${c.carte} ${c.numero ?? ''}`, c.extension, c.etat, c.ed1 ? '1re' : '', Number(c.prix).toFixed(2) + ' €', c.offres])
-      tr.insertCell().textContent = v;
-  }
-}).catch(() => { etat.textContent = 'Données indisponibles.'; });
-document.getElementById('filtre').addEventListener('input', e => {
-  const mots = e.target.value.toLowerCase().split(/\s+/);
+const choix = document.getElementById('langue'), filtre = document.getElementById('filtre');
+function filtrer() {
+  const mots = filtre.value.toLowerCase().split(/\s+/);
   for (const tr of tbody.rows) tr.hidden = !mots.every(m => tr.textContent.toLowerCase().includes(m));
-});
+}
+function afficher() {
+  const langue = choix.value;
+  etat.textContent = 'Chargement…';
+  tbody.replaceChildren();
+  charger(langue).then(rows => {
+    if (langue !== choix.value) return; // une autre langue a été choisie entre-temps
+    etat.textContent = rows.length ? `${rows.length} prix, relevés le ${new Date(rows[0].jour).toLocaleDateString('fr-FR')}` : 'Aucune donnée pour le moment.';
+    for (const c of rows) {
+      const tr = tbody.insertRow();
+      for (const v of [`${c.carte} ${c.numero ?? ''}`, c.extension, c.etat, c.ed1 ? '1re' : '', Number(c.prix).toFixed(2) + ' €', c.offres])
+        tr.insertCell().textContent = v;
+    }
+    filtrer();
+  }).catch(() => { etat.textContent = 'Données indisponibles.'; });
+}
+choix.addEventListener('change', afficher);
+filtre.addEventListener('input', filtrer);
+afficher();
 </script>
 </body>
 </html>

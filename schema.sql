@@ -2,14 +2,15 @@
 create table public.cardtrader_prix (
   jour date not null,
   blueprint_id int not null,       -- identifiant de la carte chez CardTrader
+  langue text not null,            -- fr, en, jp
   etat text not null,
   ed1 boolean not null,
   carte text not null,
   numero text,
   extension text not null,
-  prix numeric not null,           -- EUR, offre française la moins chère
+  prix numeric not null,           -- EUR, offre la moins chère dans cette langue
   offres int not null,
-  primary key (jour, blueprint_id, etat, ed1)
+  primary key (jour, blueprint_id, langue, etat, ed1)
 );
 alter table public.cardtrader_prix enable row level security;
 revoke all on public.cardtrader_prix from anon, authenticated;
