@@ -23,7 +23,6 @@
   <p id="reconnue"></p>
   <table><thead><tr><th>État</th><th>Prix mini</th><th>Offres</th></tr></thead><tbody id="lignes"></tbody></table>
   <form id="form">
-    <p><label>Mot de passe de saisie <input id="cle" type="password" required autocomplete="current-password"></label></p>
     <button>Enregistrer</button>
   </form>
 </section>
@@ -48,21 +47,19 @@ if (location.hash.length > 1) {
       const tr = $('lignes').insertRow();
       for (const t of [etat, v.prix + ' €', v.offres]) tr.insertCell().textContent = t;
     }
-    $('cle').value = localStorage.getItem('cm-cle') ?? '';
     fetch('cartes.json').then((r) => r.json()).then((cartes) => {
       const c = cartes.find((x) => !x.jp && x.cm.includes(d.id));
       $('reconnue').textContent = c ? `Carte reconnue : ${c.carte}, ${c.extension} n° ${c.numero}`
         : 'Attention : ce produit n’est rattaché à aucune carte, son prix n’apparaîtra pas sur la page.';
       // Enregistrement direct seulement si la page a été ouverte depuis Cardmarket, sur une carte reconnue.
-      if (c && $('cle').value && /^https:\/\/([^/]+\.)?cardmarket\.com\//.test(document.referrer)) $('form').requestSubmit();
+      if (c && /^https:\/\/([^/]+\.)?cardmarket\.com\//.test(document.referrer)) $('form').requestSubmit();
     });
     $('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('etat').textContent = 'Envoi…';
       const r = await fetch(URL_BASE + '/rest/v1/rpc/cm_ajouter', { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cle: $('cle').value, produit: d.id, premiere: d.ed1, prix: d.min }) }).catch(() => null);
+        body: JSON.stringify({ produit: d.id, premiere: d.ed1, prix: d.min }) }).catch(() => null);
       if (!r?.ok) { $('etat').textContent = 'Refusé : ' + ((await r?.json().catch(() => null))?.message ?? 'réseau indisponible'); return; }
-      localStorage.setItem('cm-cle', $('cle').value);
       $('etat').textContent = 'Enregistré.';
     });
   }

@@ -36,23 +36,15 @@ revoke all on public.cm_prix from anon, authenticated;
 grant select on public.cm_prix to anon;
 create policy "lecture publique" on public.cm_prix for select to anon using (true);
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-create table private.cm_cle (empreinte text primary key);
--- À lancer soi-même, avec un mot de passe long (jamais dans le dépôt) :
---   insert into private.cm_cle values (encode(sha256(convert_to('MOT_DE_PASSE', 'utf8')), 'hex'));
-
-create function public.cm_ajouter(cle text, produit int, premiere boolean, prix jsonb) returns void
+-- Sans mot de passe (choix assumé) : n'importe qui peut écrire dans cm_prix, et seulement là.
+create function public.cm_ajouter(produit int, premiere boolean, prix jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not exists (select 1 from private.cm_cle c where c.empreinte = encode(sha256(convert_to(cle, 'utf8')), 'hex')) then
-    raise exception 'mot de passe refusé';
-  end if;
   -- shortcut: pas d'historique, la saisie remplace la précédente
   delete from public.cm_prix p where p.produit = cm_ajouter.produit and p.ed1 = premiere;
   insert into public.cm_prix (produit, ed1, etat, prix, offres)
     select cm_ajouter.produit, premiere, e.key, (e.value->>'prix')::numeric, (e.value->>'offres')::int
     from jsonb_each(cm_ajouter.prix) e;
 end $$;
-revoke all on function public.cm_ajouter(text, int, boolean, jsonb) from public, authenticated;
-grant execute on function public.cm_ajouter(text, int, boolean, jsonb) to anon;
+revoke all on function public.cm_ajouter(int, boolean, jsonb) from public, authenticated;
+grant execute on function public.cm_ajouter(int, boolean, jsonb) to anon;
