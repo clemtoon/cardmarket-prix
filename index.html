@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prix des cartes</title>
+<style>
+  body { font: 16px system-ui, sans-serif; max-width: 48rem; margin: auto; padding: 1rem; color-scheme: light dark; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #8884; }
+</style>
+</head>
+<body>
+<h1>Prix des cartes</h1>
+<p id="etat" role="status">Chargement…</p>
+<table>
+  <thead><tr><th scope="col">Carte</th><th scope="col">Extension</th><th scope="col">Prix</th><th scope="col">Mise à jour</th></tr></thead>
+  <tbody id="lignes"></tbody>
+</table>
+<!-- Tag exigé par cardmarket.pro : à remplacer par celui de ton compte s'il diffère -->
+<footer><p><a href="https://cardmarket.pro">Card data by cardmarket.pro</a></p></footer>
+<script>
+const URL_BASE = 'https://mbeggebcngjjcmkmnkez.supabase.co';
+const CLE = 'sb_publishable_m_ruPp6Y535daWVr-KrE4g_I3M8THSc'; // clé publique
+const etat = document.getElementById('etat');
+// shortcut: PostgREST renvoie 1000 lignes max, paginer quand la table dépassera ça
+fetch(URL_BASE + '/rest/v1/cardmarket_prix?select=*&order=nom', { headers: { apikey: CLE } })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(rows => {
+    etat.textContent = rows.length ? rows.length + ' cartes' : 'Aucune donnée pour le moment.';
+    for (const c of rows) {
+      const tr = document.getElementById('lignes').insertRow();
+      for (const v of [c.nom, c.extension, c.prix == null ? '' : Number(c.prix).toFixed(2) + ' €', new Date(c.maj).toLocaleDateString('fr-FR')])
+        tr.insertCell().textContent = v ?? '';
+    }
+  })
+  .catch(() => { etat.textContent = 'Données indisponibles.'; });
+</script>
+</body>
+</html>
