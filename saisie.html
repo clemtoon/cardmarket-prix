@@ -15,6 +15,7 @@
 <h1>Saisie Cardmarket</h1>
 <section id="aide">
   <p>Glisse ce bouton dans ta barre de favoris : <a class="favori" id="favori" href="#">Prix CM</a></p>
+  <p>Ou à la main : <button type="button" id="copier">Copier le code</button>, crée un favori nommé « Prix CM » et colle le code à la place de son adresse. Elle doit commencer par <code>javascript:</code>.</p>
   <p>Ensuite, sur une fiche carte Cardmarket, clique sur le favori. Il faut le faire une fois pour Ed1 et une fois pour Ed2.</p>
 </section>
 <section id="envoi" hidden>
@@ -33,6 +34,8 @@ const URL_BASE = 'https://kgxxqzmpqseaukqybikt.supabase.co';
 const CLE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU'; // clé publique
 const $ = (id) => document.getElementById(id);
 fetch('cm-bouton.js').then((r) => r.text()).then((js) => { $('favori').href = 'javascript:' + encodeURIComponent(js); });
+$('copier').addEventListener('click', () => navigator.clipboard.writeText($('favori').href).then(
+  () => { $('etat').textContent = 'Code copié.'; }, () => { $('etat').textContent = 'Copie refusée par le navigateur.'; }));
 if (location.hash.length > 1) {
   let d;
   try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { $('etat').textContent = 'Données illisibles.'; }
