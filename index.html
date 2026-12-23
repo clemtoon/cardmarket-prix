@@ -12,9 +12,11 @@
 </head>
 <body>
 <h1>Prix des cartes</h1>
+<p>Holos en français : offre la moins chère sur CardTrader, par état.</p>
+<p><label>Filtrer <input id="filtre" type="search" placeholder="Gengar, Fossile, Near Mint…"></label></p>
 <p id="etat" role="status">Chargement…</p>
 <table>
-  <thead><tr><th scope="col">Carte</th><th scope="col">Extension</th><th scope="col">Prix</th><th scope="col">Mise à jour</th></tr></thead>
+  <thead><tr><th scope="col">Carte</th><th scope="col">Extension</th><th scope="col">État</th><th scope="col">Édition</th><th scope="col">Prix</th><th scope="col">Offres</th></tr></thead>
   <tbody id="lignes"></tbody>
 </table>
 <!-- Tag exigé par cardmarket.pro, à ne pas modifier -->
@@ -23,18 +25,29 @@
 const URL_BASE = 'https://kgxxqzmpqseaukqybikt.supabase.co'; // projet whatstock, table cardmarket_prix
 const CLE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU'; // clé publique
 const etat = document.getElementById('etat');
-// shortcut: PostgREST renvoie 1000 lignes max, paginer quand la table dépassera ça
-fetch(URL_BASE + '/rest/v1/cardmarket_prix?select=*&order=nom', { headers: { apikey: CLE } })
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(rows => {
-    etat.textContent = rows.length ? rows.length + ' cartes' : 'Aucune donnée pour le moment.';
-    for (const c of rows) {
-      const tr = document.getElementById('lignes').insertRow();
-      for (const v of [c.nom, c.extension, c.prix == null ? '' : Number(c.prix).toFixed(2) + ' €', new Date(c.maj).toLocaleDateString('fr-FR')])
-        tr.insertCell().textContent = v ?? '';
-    }
-  })
-  .catch(() => { etat.textContent = 'Données indisponibles.'; });
+const tbody = document.getElementById('lignes');
+async function charger() {
+  const rows = [];
+  for (let debut = 0; ; debut += 1000) { // PostgREST renvoie 1000 lignes max
+    const r = await fetch(`${URL_BASE}/rest/v1/cardtrader_prix_actuel?select=*&order=extension,numero,blueprint_id,ed1,prix.desc&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
+    if (!r.ok) throw new Error(r.status);
+    const page = await r.json();
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+charger().then(rows => {
+  etat.textContent = rows.length ? `${rows.length} prix, relevés le ${new Date(rows[0].jour).toLocaleDateString('fr-FR')}` : 'Aucune donnée pour le moment.';
+  for (const c of rows) {
+    const tr = tbody.insertRow();
+    for (const v of [`${c.carte} ${c.numero ?? ''}`, c.extension, c.etat, c.ed1 ? '1re' : '', Number(c.prix).toFixed(2) + ' €', c.offres])
+      tr.insertCell().textContent = v;
+  }
+}).catch(() => { etat.textContent = 'Données indisponibles.'; });
+document.getElementById('filtre').addEventListener('input', e => {
+  const mots = e.target.value.toLowerCase().split(/\s+/);
+  for (const tr of tbody.rows) tr.hidden = !mots.every(m => tr.textContent.toLowerCase().includes(m));
+});
 </script>
 </body>
 </html>

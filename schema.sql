@@ -1,13 +1,21 @@
--- Appliqué au projet Supabase whatstock (table à part).
-create table if not exists public.cardmarket_prix (
-  id text primary key,            -- identifiant de la carte côté cardmarket.pro
-  nom text not null,
-  extension text,
-  prix numeric,                   -- EUR
-  maj timestamptz not null default now()
+-- Appliqué au projet Supabase whatstock (tables à part de "cards").
+create table public.cardtrader_prix (
+  jour date not null,
+  blueprint_id int not null,       -- identifiant de la carte chez CardTrader
+  etat text not null,
+  ed1 boolean not null,
+  carte text not null,
+  numero text,
+  extension text not null,
+  prix numeric not null,           -- EUR, offre française la moins chère
+  offres int not null,
+  primary key (jour, blueprint_id, etat, ed1)
 );
--- Lecture publique, aucune écriture avec la clé publique.
-alter table public.cardmarket_prix enable row level security;
-revoke all on public.cardmarket_prix from anon, authenticated;
-grant select on public.cardmarket_prix to anon;
-create policy "lecture publique" on public.cardmarket_prix for select to anon using (true);
+alter table public.cardtrader_prix enable row level security;
+revoke all on public.cardtrader_prix from anon, authenticated;
+grant select on public.cardtrader_prix to anon;
+create policy "lecture publique" on public.cardtrader_prix for select to anon using (true);
+create view public.cardtrader_prix_actuel with (security_invoker = true) as
+  select * from public.cardtrader_prix where jour = (select max(jour) from public.cardtrader_prix);
+revoke all on public.cardtrader_prix_actuel from anon, authenticated;
+grant select on public.cardtrader_prix_actuel to anon;
