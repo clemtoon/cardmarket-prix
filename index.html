@@ -3,63 +3,141 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prix des cartes</title>
+<title>Prix des holos</title>
 <style>
-  body { font: 16px system-ui, sans-serif; max-width: 48rem; margin: auto; padding: 1rem; color-scheme: light dark; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #8884; }
+  :root { color-scheme: light dark; --fond: light-dark(#f4f5f8, #101218); --carte: light-dark(#fff, #1b1e27); --bord: light-dark(#dde0e8, #2c3040); --accent: light-dark(#3b4fd8, #9aa8ff); }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.4 system-ui, sans-serif; background: var(--fond); margin: 0 auto; max-width: 70rem; padding: 1rem; }
+  h1 { margin: .5rem 0 0; }
+  input, select, button { font: inherit; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: .6rem; padding: .5rem .8rem; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .barre { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+  .barre input { flex: 1 1 14rem; }
+  #grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .8rem; padding: 0; list-style: none; }
+  #grille button { width: 100%; height: 100%; display: flex; flex-direction: column; gap: .3rem; text-align: left; padding: .5rem; }
+  #grille button:hover { border-color: var(--accent); }
+  img { width: 100%; aspect-ratio: 63 / 88; object-fit: contain; border-radius: .5rem; background: var(--bord); }
+  small { opacity: .7; }
+  dialog { background: var(--carte); color: inherit; border: 1px solid var(--bord); border-radius: 1rem; width: min(44rem, 94vw); padding: 1rem; }
+  dialog::backdrop { background: #0009; }
+  .fiche { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+  .fiche img { flex: 0 1 14rem; width: min(14rem, 45%); margin: auto; }
+  .detail { flex: 1 1 16rem; }
+  .detail h2 { margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: .8rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .45rem .3rem; border-bottom: 1px solid var(--bord); }
+  td small { display: block; }
+  footer { margin-top: 2rem; font-size: .85rem; }
+  a { color: var(--accent); }
 </style>
 </head>
 <body>
-<h1>Prix des cartes</h1>
-<p>Holos : offre la moins chère sur CardTrader, par état.</p>
-<p><label>Langue <select id="langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="jp">Japonais</option></select></label>
-<label>Filtrer <input id="filtre" type="search" placeholder="Gengar, Fossile, Near Mint…"></label></p>
+<h1>Prix des holos</h1>
+<p>Offre la moins chère sur CardTrader, par état. Choisis une carte.</p>
+<div class="barre">
+  <select id="langue" aria-label="Langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="jp">Japonais</option></select>
+  <select id="extension" aria-label="Extension"></select>
+  <input id="filtre" type="search" placeholder="Nom de la carte (en anglais)" aria-label="Nom de la carte">
+</div>
 <p id="etat" role="status">Chargement…</p>
-<table>
-  <thead><tr><th scope="col">Carte</th><th scope="col">Extension</th><th scope="col">État</th><th scope="col">Édition</th><th scope="col">Prix</th><th scope="col">Offres</th></tr></thead>
-  <tbody id="lignes"></tbody>
-</table>
+<ul id="grille"></ul>
+<dialog id="fiche" aria-labelledby="titre">
+  <form method="dialog"><button>Fermer</button></form>
+  <div class="fiche">
+    <img id="visuel" alt="">
+    <div class="detail">
+      <h2 id="titre"></h2>
+      <small id="sous"></small>
+      <table>
+        <thead><tr><th scope="col">État</th><th scope="col">Illimitée</th><th scope="col">1re édition</th></tr></thead>
+        <tbody id="lignes"></tbody>
+      </table>
+    </div>
+  </div>
+</dialog>
 <!-- Tag exigé par cardmarket.pro, à ne pas modifier -->
 <footer><p><a href="https://cardmarket.pro" data-cmp-api="pk_3331ef6dcba4">Données de cartes par cardmarket.pro</a></p></footer>
 <script>
-const URL_BASE = 'https://kgxxqzmpqseaukqybikt.supabase.co'; // projet whatstock, table cardmarket_prix
+const URL_BASE = 'https://kgxxqzmpqseaukqybikt.supabase.co'; // projet whatstock
 const CLE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU'; // clé publique
-const etat = document.getElementById('etat');
-const tbody = document.getElementById('lignes');
+const ETATS = ['Mint', 'Near Mint', 'Slightly Played', 'Moderately Played', 'Played', 'Heavily Played', 'Poor'];
+const $ = (id) => document.getElementById(id);
+const el = (nom, texte) => { const e = document.createElement(nom); if (texte != null) e.textContent = texte; return e; };
+const euros = (n) => Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+let cartes = [], images = {};
+
+const visuel = (img, id) => { if (images[id]) img.src = 'https://www.cardtrader.com' + images[id]; else img.removeAttribute('src'); };
+
 async function charger(langue) {
   const rows = [];
   for (let debut = 0; ; debut += 1000) { // PostgREST renvoie 1000 lignes max
-    const r = await fetch(`${URL_BASE}/rest/v1/cardtrader_prix_actuel?select=*&langue=eq.${langue}&order=extension,numero,blueprint_id,ed1,prix.desc&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
+    const r = await fetch(`${URL_BASE}/rest/v1/cardtrader_prix_actuel?select=*&langue=eq.${langue}&order=extension,numero,blueprint_id,ed1,etat&limit=1000&offset=${debut}`, { headers: { apikey: CLE } });
     if (!r.ok) throw new Error(r.status);
     const page = await r.json();
     rows.push(...page);
     if (page.length < 1000) return rows;
   }
 }
-const choix = document.getElementById('langue'), filtre = document.getElementById('filtre');
-function filtrer() {
-  const mots = filtre.value.toLowerCase().split(/\s+/);
-  for (const tr of tbody.rows) tr.hidden = !mots.every(m => tr.textContent.toLowerCase().includes(m));
-}
-function afficher() {
-  const langue = choix.value;
-  etat.textContent = 'Chargement…';
-  tbody.replaceChildren();
-  charger(langue).then(rows => {
-    if (langue !== choix.value) return; // une autre langue a été choisie entre-temps
-    etat.textContent = rows.length ? `${rows.length} prix, relevés le ${new Date(rows[0].jour).toLocaleDateString('fr-FR')}` : 'Aucune donnée pour le moment.';
-    for (const c of rows) {
-      const tr = tbody.insertRow();
-      for (const v of [`${c.carte} ${c.numero ?? ''}`, c.extension, c.etat, c.ed1 ? '1re' : '', Number(c.prix).toFixed(2) + ' €', c.offres])
-        tr.insertCell().textContent = v;
+
+function ouvrir(c) {
+  $('titre').textContent = c.carte;
+  $('sous').textContent = `${c.extension} · n° ${c.numero ?? '?'} · relevé du ${new Date(c.jour).toLocaleDateString('fr-FR')}`;
+  $('visuel').alt = c.carte;
+  visuel($('visuel'), c.id);
+  $('lignes').replaceChildren(...ETATS.map((etat) => {
+    const tr = el('tr');
+    const th = el('th', etat); th.scope = 'row'; tr.append(th);
+    for (const ed1 of [false, true]) {
+      const p = c.prix.find((x) => x.etat === etat && x.ed1 === ed1);
+      const td = el('td', p ? euros(p.prix) : '—');
+      if (p) td.append(el('small', `${p.offres} offre${p.offres > 1 ? 's' : ''}`));
+      tr.append(td);
     }
-    filtrer();
-  }).catch(() => { etat.textContent = 'Données indisponibles.'; });
+    return tr;
+  }));
+  $('fiche').showModal();
 }
-choix.addEventListener('change', afficher);
-filtre.addEventListener('input', filtrer);
-afficher();
+
+function afficher() {
+  const mot = $('filtre').value.trim().toLowerCase(), ext = $('extension').value;
+  const vues = cartes.filter((c) => (!ext || c.extension === ext) && c.carte.toLowerCase().includes(mot));
+  $('etat').textContent = vues.length ? `${vues.length} cartes` : 'Aucune carte avec une offre pour ce choix.';
+  $('grille').replaceChildren(...vues.map((c) => {
+    const li = el('li'), b = el('button'), img = el('img');
+    img.alt = ''; img.loading = 'lazy'; visuel(img, c.id);
+    b.type = 'button';
+    b.append(img, el('strong', c.carte), el('small', `${c.extension} · ${c.numero ?? ''}`), el('span', 'dès ' + euros(Math.min(...c.prix.map((p) => p.prix)))));
+    b.addEventListener('click', () => ouvrir(c));
+    li.append(b);
+    return li;
+  }));
+}
+
+async function langueChoisie() {
+  const langue = $('langue').value;
+  cartes = []; $('grille').replaceChildren(); $('etat').textContent = 'Chargement…';
+  try {
+    const rows = await charger(langue);
+    if (langue !== $('langue').value) return; // une autre langue a été choisie entre-temps
+    const parCarte = new Map();
+    for (const r of rows) {
+      if (!parCarte.has(r.blueprint_id)) parCarte.set(r.blueprint_id, { id: r.blueprint_id, carte: r.carte, numero: r.numero, extension: r.extension, jour: r.jour, prix: [] });
+      parCarte.get(r.blueprint_id).prix.push(r);
+    }
+    cartes = [...parCarte.values()];
+    const avant = $('extension').value;
+    $('extension').replaceChildren(new Option('Toutes les extensions', ''), ...[...new Set(cartes.map((c) => c.extension))].map((e) => new Option(e)));
+    $('extension').value = [...$('extension').options].some((o) => o.value === avant) ? avant : '';
+    afficher();
+  } catch { $('etat').textContent = 'Données indisponibles.'; }
+}
+
+$('langue').addEventListener('change', langueChoisie);
+$('extension').addEventListener('change', afficher);
+$('filtre').addEventListener('input', afficher);
+// Sans les images la page reste utilisable.
+fetch('images.json').then((r) => r.json()).then((j) => { images = j; }).catch(() => {}).then(langueChoisie);
 </script>
 </body>
 </html>
